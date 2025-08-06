@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Image Generator</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #000000;
+            min-height: 100vh;
+            color: white;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        .step {
+            margin: 20px 0;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .step h3 {
+            margin-top: 0;
+            color: #fff;
+        }
+        button {
+            background: linear-gradient(45deg, #86BC25, #6fa01e);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+        .qr-container {
+            text-align: center;
+            margin: 20px 0;
+        }
+        .qr-code {
+            max-width: 200px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+        .style-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .style-card {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+        }
+        .style-card:hover {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: #86BC25;
+        }
+        .style-card.selected {
+            border-color: #86BC25;
+            background: rgba(255, 255, 255, 0.3);
+        }
+        .result-container {
+            text-align: center;
+            margin: 20px 0;
+        }
+        .result-image {
+            max-width: 300px;
+            border-radius: 15px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            margin: 10px;
+        }
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid #86BC25;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎨 AI Image Generator</h1>
+        
+        <!-- Step 1: Generate QR Code -->
+        <div class="step" id="step1">
+            <h3>📱 Step 1: Generate Upload QR Code</h3>
+            <p>Generate a QR code that allows users to upload their photo from their phone.</p>
+            <button onclick="generateQR()">Generate QR Code</button>
+            
+            <div class="qr-container" id="qrContainer" style="display: none;">
+                <h4>Scan this QR code with your phone to upload a photo:</h4>
+                <img id="qrCode" class="qr-code" alt="QR Code">
+                <p><strong>Upload URL:</strong> <span id="uploadUrl"></span></p>
+            </div>
+        </div>
+
+        <!-- Step 2: Select Style -->
+        <div class="step hidden" id="step2">
+            <h3>🎨 Step 2: Choose Artistic Style</h3>
+            <p>Select the style you want to apply to the uploaded image:</p>
+            <div class="style-grid" id="styleGrid">
+                <!-- Styles will be loaded here -->
+            </div>
+            
+            <!-- Custom Prompt Section -->
+            <div style="margin: 20px 0;">
+                <h4>✏️ Custom Prompt (Optional)</h4>
+                <p>Add additional details to customize your image:</p>
+                <textarea id="customPrompt" placeholder="e.g., wearing sunglasses, smiling, outdoor background..." 
+                    style="width: 100%; height: 80px; padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.3); 
+                    background: rgba(255,255,255,0.1); color: white; font-family: inherit; resize: vertical;"></textarea>
+            </div>
+            
+            <button onclick="generateImage()" id="generateBtn" disabled>Generate Styled Image</button>
+        </div>
+
+        <!-- Step 3: View Result -->
+        <div class="step hidden" id="step3">
+            <h3>🖼️ Step 3: View & Print Result</h3>
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>Generating your styled image...</p>
+            </div>
+            
+            <div class="result-container hidden" id="resultContainer">
+                <h4 id="resultTitle">Your Generated Images:</h4>
+                <div id="resultsGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; margin: 20px 0;"></div>
+                <div id="batchResults" style="display: none;"></div>
+                <p id="genderInfo"></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentSessionId = null;
+        let selectedStyle = null;
+        let resultImageUrl = null;
+
+        async function generateQR() {
+            try {
+                const response = await fetch('/generate-upload-qr', {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                
+                currentSessionId = data.session_id;
+                document.getElementById('qrCode').src = data.qr_code_url;
+                document.getElementById('uploadUrl').textContent = data.upload_url;
+                document.getElementById('qrContainer').style.display = 'block';
+                
+                // Load available styles
+                loadStyles();
+                
+                // Start checking for uploaded image
+                checkForUpload();
+                
+            } catch (error) {
+                alert('Error generating QR code: ' + error.message);
+            }
+        }
+
+        async function loadStyles() {
+            try {
+                const response = await fetch('/api/styles');
+                const data = await response.json();
+                
+                const styleGrid = document.getElementById('styleGrid');
+                styleGrid.innerHTML = '';
+                
+                data.styles.forEach(style => {
+                    const styleCard = document.createElement('div');
+                    styleCard.className = 'style-card';
+                    styleCard.onclick = () => selectStyle(style.key, styleCard);
+                    styleCard.innerHTML = `
+                        <h4>${style.name}</h4>
+                        <p style="font-size: 0.9em;">${getStyleDescription(style.key)}</p>
+                    `;
+                    styleGrid.appendChild(styleCard);
+                });
+                
+            } catch (error) {
+                console.error('Error loading styles:', error);
+            }
+        }
+
+        function getStyleDescription(styleKey) {
+            const descriptions = {
+                'cartoon': 'Pixar-style with big expressive eyes',
+                'comic': 'Bold lines and dramatic shading',
+                'anime': 'Japanese animation style',
+                'realistic_cartoon': 'Semi-realistic while stylized',
+                'watercolor': 'Soft artistic painting style',
+                'black_white': 'Professional monochrome portrait',
+                'oil_painting': 'Classical renaissance oil painting',
+                'cyberpunk': 'Futuristic neon sci-fi aesthetic',
+                'fantasy': 'Magical fantasy art style',
+                'vintage': 'Retro vintage photograph style',
+                'sketch': 'Hand-drawn pencil sketch style',
+                'pop_art': 'Andy Warhol pop art style',
+                'impressionist': 'Monet-style impressionist painting',
+                'gothic': 'Dark romantic gothic art style',
+                'minimalist': 'Clean minimalist portrait style',
+                'surreal': 'Salvador Dali surreal art style',
+                'photorealistic': 'Ultra-realistic photography style',
+                'abstract': 'Abstract artistic interpretation',
+                'grunge': 'Edgy grunge art style',
+                'retro': 'Vintage retro poster style'
+            };
+            return descriptions[styleKey] || 'Artistic transformation';
+        }
+
+        function selectStyle(styleKey, element) {
+            // Remove previous selection
+            document.querySelectorAll('.style-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            
+            // Select new style
+            element.classList.add('selected');
+            selectedStyle = styleKey;
+            document.getElementById('generateBtn').disabled = false;
+        }
+
+        async function checkForUpload() {
+            // Poll every 3 seconds to check if image has been uploaded
+            const interval = setInterval(async () => {
+                try {
+                    const response = await fetch(`/api/status/${currentSessionId}`);
+                    const data = await response.json();
+                    
+                    if (response.ok && data.status === 'uploaded') {
+                        clearInterval(interval);
+                        document.getElementById('step2').classList.remove('hidden');
+                        showNotification('Image uploaded successfully! Please select a style.', 'success');
+                    }
+                } catch (error) {
+                    // Image not uploaded yet, continue polling
+                    console.log('Still waiting for upload...');
+                }
+            }, 3000);
+
+            // Stop polling after 10 minutes
+            setTimeout(() => {
+                clearInterval(interval);
+                showNotification('Upload session expired. Please generate a new QR code.', 'warning');
+            }, 600000);
+        }
+
+        function showNotification(message, type) {
+            // Create notification element
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                padding: 15px 20px;
+                border-radius: 5px;
+                color: white;
+                font-weight: bold;
+                z-index: 1000;
+                background: ${type === 'success' ? '#2ecc71' : type === 'warning' ? '#f39c12' : '#e74c3c'};
+            `;
+            notification.textContent = message;
+            document.body.appendChild(notification);
+            
+            // Remove after 5 seconds
+            setTimeout(() => {
+                document.body.removeChild(notification);
+            }, 5000);
+        }
+
+        async function generateImage() {
+            if (!selectedStyle || !currentSessionId) {
+                alert('Please select a style first');
+                return;
+            }
+
+            document.getElementById('step3').classList.remove('hidden');
+            document.getElementById('loading').style.display = 'block';
+
+            try {
+                const customPrompt = document.getElementById('customPrompt').value.trim();
+                
+                const response = await fetch(`/api/generate/${currentSessionId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ 
+                        style: selectedStyle,
+                        custom_prompt: customPrompt 
+                    })
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    document.getElementById('loading').style.display = 'none';
+                    document.getElementById('resultContainer').classList.remove('hidden');
+                    
+                    displayResults(data);
+                } else {
+                    throw new Error(data.error);
+                }
+                
+            } catch (error) {
+                document.getElementById('loading').style.display = 'none';
+                alert('Error generating image: ' + error.message);
+            }
+        }
+
+        function displayResults(data) {
+            const resultsGrid = document.getElementById('resultsGrid');
+            const resultTitle = document.getElementById('resultTitle');
+            
+            // Handle both single image (original API) and multiple images (enhanced API)
+            if (data.output_url) {
+                // Original API response - single image
+                resultTitle.textContent = `Generated ${data.style} image:`;
+                resultsGrid.innerHTML = `
+                    <div style="border: 1px solid rgba(255,255,255,0.3); border-radius: 10px; overflow: hidden; background: rgba(255,255,255,0.1);">
+                        <img src="${data.output_url}" alt="Generated ${data.style}" 
+                             style="width: 100%; height: 200px; object-fit: cover; cursor: pointer;"
+                             onclick="window.open('${data.output_url}', '_blank')">
+                        <div style="padding: 10px; text-align: center;">
+                            <h4>${data.style}</h4>
+                            <button onclick="downloadSingleImage('${data.output_url}')" 
+                                    style="background: #86BC25; color: white; border: none; padding: 8px 16px; border-radius: 5px; cursor: pointer; margin: 2px;">
+                                💾 Download
+                            </button>
+                            <button onclick="printSingleImage('${data.output_url}')" 
+                                    style="background: #86BC25; color: white; border: none; padding: 8px 16px; border-radius: 5px; cursor: pointer; margin: 2px;">
+                                🖨️ Print
+                            </button>
+                        </div>
+                    </div>
+                `;
+                resultImageUrl = data.output_url;
+                
+                if (data.gender_detected) {
+                    let analysisText = `Detected: ${data.gender_detected}`;
+                    if (data.age_detected) analysisText += `, ${data.age_detected}`;
+                    if (data.age_range) analysisText += ` (${data.age_range} years)`;
+                    if (data.features_detected) analysisText += `, ${data.features_detected}`;
+                    analysisText += ` (${data.confidence.toFixed(1)}% confidence)`;
+                    
+                    document.getElementById('genderInfo').textContent = analysisText;
+                }
+            } else if (data.outputs) {
+                // Enhanced API response - multiple images
+                resultTitle.textContent = `Generated ${data.count} ${data.style_name} variations:`;
+                
+                resultsGrid.innerHTML = data.outputs.map(output => `
+                    <div style="border: 1px solid rgba(255,255,255,0.3); border-radius: 10px; overflow: hidden; background: rgba(255,255,255,0.1);">
+                        <img src="${output.url}" alt="${data.style_name} variation ${output.variation}" 
+                             style="width: 100%; height: 200px; object-fit: cover; cursor: pointer;"
+                             onclick="window.open('${output.url}', '_blank')">
+                        <div style="padding: 10px; text-align: center;">
+                            <h4>${data.style_name} #${output.variation}</h4>
+                            <button onclick="downloadSingleImage('${output.url}')" 
+                                    style="background: #86BC25; color: white; border: none; padding: 8px 16px; border-radius: 5px; cursor: pointer; margin: 2px;">
+                                💾 Download
+                            </button>
+                            <button onclick="printSingleImage('${output.url}')" 
+                                    style="background: #86BC25; color: white; border: none; padding: 8px 16px; border-radius: 5px; cursor: pointer; margin: 2px;">
+                                🖨️ Print
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+                
+                if (data.service === 'huggingface') {
+                    document.getElementById('genderInfo').innerHTML = 
+                        `<small>✨ Generated using Hugging Face AI models</small>`;
+                }
+            }
+        }
+
+        function downloadSingleImage(url) {
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `generated_${selectedStyle}_${currentSessionId}.png`;
+            link.click();
+        }
+
+        function printSingleImage(url) {
+            const printWindow = window.open(url, '_blank');
+            printWindow.onload = () => {
+                printWindow.print();
+            };
+        }
+
+
+
+        async function printImage() {
+            if (!currentSessionId || !selectedStyle) {
+                alert('No image to print');
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/print/${currentSessionId}/${selectedStyle}`);
+                const data = await response.json();
+                
+                if (response.ok) {
+                    alert('Image sent to printer!');
+                } else {
+                    throw new Error(data.error);
+                }
+                
+            } catch (error) {
+                alert('Error printing image: ' + error.message);
+            }
+        }
+
+        function downloadImage() {
+            if (resultImageUrl) {
+                const link = document.createElement('a');
+                link.href = resultImageUrl;
+                link.download = `generated_${selectedStyle}_${currentSessionId}.png`;
+                link.click();
+            }
+        }
+    </script>
+</body>
+</html>
